@@ -1,0 +1,273 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id         String   @id @default(uuid())
+  name       String
+  slug       String   @unique
+  logo_url   String?
+  phone      String?
+  email      String?
+  address    String?
+  city       String?
+  country    String   @default("GH")
+  currency   String   @default("GHS")
+  created_at DateTime @default(now())
+
+  users            User[]
+  customers        Customer[]
+  quotes           Quote[]
+  jobs             Job[]
+  machines         Machine[]
+  inventory_items  InventoryItem[]
+  invoices         Invoice[]
+  ai_chat_sessions AIChatSession[]
+  notifications    Notification[]
+}
+
+model User {
+  id         String   @id @default(uuid())
+  org_id     String
+  email      String
+  full_name  String
+  role       String   @default("operator")
+  avatar_url String?
+  phone      String?
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+
+  org            Organization     @relation(fields: [org_id], references: [id], onDelete: Cascade)
+  created_quotes Quote[]          @relation("QuoteCreator")
+  assigned_jobs  Job[]            @relation("JobAssignee")
+  stage_records  JobStageRecord[]
+  file_uploads   JobFile[]
+  inv_movements  InventoryMovement[]
+
+  @@unique([org_id, email])
+}
+
+model Customer {
+  id           String   @id @default(uuid())
+  org_id       String
+  full_name    String
+  email        String?
+  phone        String
+  company      String?
+  address      String?
+  portal_user_id String? @unique
+  total_orders Int      @default(0)
+  total_spent  Float    @default(0)
+  created_at   DateTime @default(now())
+
+  org      Organization @relation(fields: [org_id], references: [id], onDelete: Cascade)
+  quotes   Quote[]
+  jobs     Job[]
+  invoices Invoice[]
+}
+
+model Quote {
+  id            String   @id @default(uuid())
+  org_id        String
+  customer_id   String
+  reference     String   @unique
+  status        String   @default("draft")
+  subtotal      Float    @default(0)
+  tax           Float    @default(0)
+  total         Float    @default(0)
+  notes         String?
+  valid_until   DateTime
+  ai_generated  Boolean  @default(false)
+  whatsapp_sent Boolean  @default(false)
+  created_by    String
+  created_at    DateTime @default(now())
+
+  org      Organization @relation(fields: [org_id], references: [id], onDelete: Cascade)
+  customer Customer     @relation(fields: [customer_id], references: [id])
+  creator  User         @relation("QuoteCreator", fields: [created_by], references: [id])
+  items    QuoteItem[]
+  jobs     Job[]
+  invoices Invoice[]
+}
+
+model QuoteItem {
+  id          String  @id @default(uuid())
+  quote_id    String
+  description String
+  quantity    Int
+  unit_price  Float
+  subtotal    Float
+  material    String?
+  dimensions  String?
+  finishing   String?
+
+  quote Quote @relation(fields: [quote_id], references: [id], onDelete: Cascade)
+}
+
+model Job {
+  id          String   @id @default(uuid())
+  org_id      String
+  customer_id String
+  quote_id    String?
+  reference   String   @unique
+  title       String
+  stage       String   @default("inquiry")
+  assigned_to String?
+  machine_id  String?
+  deadline    DateTime?
+  priority    String   @default("normal")
+  notes       String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  org      Organization     @relation(fields: [org_id], references: [id], onDelete: Cascade)
+  customer Customer         @relation(fields: [customer_id], references: [id])
+  quote    Quote?           @relation(fields: [quote_id], references: [id])
+  assignee User?            @relation("JobAssignee", fields: [assigned_to], references: [id])
+  machine  Machine?         @relation(fields: [machine_id], references: [id])
+  stages   JobStageRecord[]
+  files    JobFile[]
+}
+
+model JobStageRecord {
+  id           String    @id @default(uuid())
+  job_id       String
+  stage        String
+  started_at   DateTime  @default(now())
+  completed_at DateTime?
+  completed_by String?
+  notes        String?
+
+  job       Job   @relation(fields: [job_id], references: [id], onDelete: Cascade)
+  completer User? @relation(fields: [completed_by], references: [id])
+}
+
+model JobFile {
+  id            String   @id @default(uuid())
+  job_id        String
+  name          String
+  url           String
+  size          Int
+  mime_type     String
+  version       Int      @default(1)
+  check_status  String   @default("pending")
+  check_results Json?
+  uploaded_by   String
+  created_at    DateTime @default(now())
+
+  job      Job  @relation(fields: [job_id], references: [id], onDelete: Cascade)
+  uploader User @relation(fields: [uploaded_by], references: [id])
+}
+
+model Machine {
+  id          String   @id @default(uuid())
+  org_id      String
+  name        String
+  type        String
+  model       String?
+  status      String   @default("available")
+  hourly_rate Float    @default(0)
+  created_at  DateTime @default(now())
+
+  org  Organization @relation(fields: [org_id], references: [id], onDelete: Cascade)
+  jobs Job[]
+}
+
+model InventoryItem {
+  id             String   @id @default(uuid())
+  org_id         String
+  name           String
+  category       String
+  unit           String
+  quantity       Float    @default(0)
+  reorder_level  Float    @default(0)
+  unit_cost      Float    @default(0)
+  supplier       String?
+  supplier_phone String?
+  created_at     DateTime @default(now())
+
+  org       Organization        @relation(fields: [org_id], references: [id], onDelete: Cascade)
+  movements InventoryMovement[]
+}
+
+model InventoryMovement {
+  id         String   @id @default(uuid())
+  item_id    String
+  org_id     String
+  type       String
+  quantity   Float
+  reference  String?
+  note       String?
+  created_by String
+  created_at DateTime @default(now())
+
+  item    InventoryItem @relation(fields: [item_id], references: [id], onDelete: Cascade)
+  creator User          @relation(fields: [created_by], references: [id])
+}
+
+model Invoice {
+  id           String   @id @default(uuid())
+  org_id       String
+  job_id       String?
+  quote_id     String?
+  customer_id  String
+  reference    String   @unique
+  status       String   @default("unpaid")
+  subtotal     Float
+  tax          Float
+  total        Float
+  amount_paid  Float    @default(0)
+  due_date     DateTime
+  created_at   DateTime @default(now())
+
+  org      Organization @relation(fields: [org_id], references: [id], onDelete: Cascade)
+  customer Customer     @relation(fields: [customer_id], references: [id])
+  quote    Quote?       @relation(fields: [quote_id], references: [id])
+  payments Payment[]
+}
+
+model Payment {
+  id         String   @id @default(uuid())
+  invoice_id String
+  org_id     String
+  amount     Float
+  method     String
+  reference  String?
+  created_at DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+}
+
+model AIChatSession {
+  id          String   @id @default(uuid())
+  org_id      String
+  customer_id String?
+  channel     String   @default("web")
+  phone       String?
+  messages    Json     @default("[]")
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  org Organization @relation(fields: [org_id], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  org_id     String
+  user_id    String?
+  title      String
+  body       String
+  type       String   @default("system")
+  read       Boolean  @default(false)
+  link       String?
+  created_at DateTime @default(now())
+
+  org Organization @relation(fields: [org_id], references: [id], onDelete: Cascade)
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@ranateckos/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "db:migrate": "prisma migrate dev",
+    "db:generate": "prisma generate",
+    "db:studio": "prisma studio",
+    "db:push": "prisma db push",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "@ranateckos/ai-engine": "*",
+    "@ranateckos/shared-types": "*",
+    "@ranateckos/shared-utils": "*",
+    "@prisma/client": "^6.2.1",
+    "fastify": "^5.2.1",
+    "@fastify/cors": "^10.0.2",
+    "@fastify/jwt": "^9.0.3",
+    "@fastify/multipart": "^9.0.2",
+    "@fastify/rate-limit": "^10.2.2",
+    "cloudinary": "^2.5.1",
+    "openai": "^4.77.0",
+    "twilio": "^5.4.3",
+    "zod": "^3.24.2",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "prisma": "^6.2.1",
+    "rimraf": "^6.0.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
